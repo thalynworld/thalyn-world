@@ -15,6 +15,10 @@
 // Pure (no three.js): node viewer/thalyn-walls.test.mjs.
 
 export const CHEST_M = 1.2, RADIUS_M = 0.25, CELL_M = 8;
+// ★ a SHARED world's sidecar is player-supplied: never trust its numbers to size the work. A coordinate past MAX_ABS_M, a segment touching more than
+// MAX_CELLS_PER_SEG grid cells (a 360 m piece across a diagonal), or segments past MAX_SEGMENTS are skipped and counted (the measured 3-building
+// set was 51.6 k segments; a city is a few hundred k at most).
+export const MAX_ABS_M = 1e5, MAX_CELLS_PER_SEG = 4096, MAX_SEGMENTS = 400000;
 
 export function makeWallField(radius = RADIUS_M) {
   let bandM = 0.5, bands = new Map(), count = 0, stamp = 0, seen = new Uint32Array(0), segs = new Float64Array(0);
@@ -27,25 +31,29 @@ export function makeWallField(radius = RADIUS_M) {
     if (j.frame && j.frame !== 'gltf') return `wall sidecar frame '${j.frame}' not understood - walls stay walk-through`;
     bandM = +j.bandM > 0 ? +j.bandM : 0.5;
     let n = 0; for (const b of j.bands) if (b && Array.isArray(b.seg)) n += b.seg.length >> 2;
+    n = Math.min(n, MAX_SEGMENTS);
     segs = new Float64Array(n * 4); seen = new Uint32Array(n); stamp = 0;
-    let i = 0;
+    let i = 0, skipped = 0;
     for (const b of j.bands) {
       if (!b || !Array.isArray(b.seg) || !Number.isFinite(+b.k)) continue;
       let cells = bands.get(+b.k); if (!cells) { cells = new Map(); bands.set(+b.k, cells); }
       for (let q = 0; q + 3 < b.seg.length; q += 4) {
         const x0 = +b.seg[q], z0 = +b.seg[q + 1], x1 = +b.seg[q + 2], z1 = +b.seg[q + 3];
-        if (![x0, z0, x1, z1].every(Number.isFinite)) continue;
+        if (![x0, z0, x1, z1].every(Number.isFinite) || Math.max(Math.abs(x0), Math.abs(z0), Math.abs(x1), Math.abs(z1)) > MAX_ABS_M) { skipped++; continue; }
+        if (i >= n) { skipped++; continue; }
         segs[4 * i] = x0; segs[4 * i + 1] = z0; segs[4 * i + 2] = x1; segs[4 * i + 3] = z1;
         // every cell the segment's box (grown by the radius) touches
         const ax = Math.floor((Math.min(x0, x1) - radius) / CELL_M), bx = Math.floor((Math.max(x0, x1) + radius) / CELL_M);
         const az = Math.floor((Math.min(z0, z1) - radius) / CELL_M), bz = Math.floor((Math.max(z0, z1) + radius) / CELL_M);
+        if ((bx - ax + 1) * (bz - az + 1) > MAX_CELLS_PER_SEG) { skipped++; continue; }
         for (let cx = ax; cx <= bx; cx++) for (let cz = az; cz <= bz; cz++) {
           const k = key(cx, cz); let c = cells.get(k); if (!c) { c = []; cells.set(k, c); } c.push(i);
         }
         i++; count++;
       }
     }
-    return count ? `${count} wall segment(s) in ${bands.size} band(s) of ${bandM} m block the walk` : 'the wall sidecar holds no segment';
+    const sk = skipped ? ` (${skipped} skipped: out of range, too long, or past ${MAX_SEGMENTS})` : '';
+    return count ? `${count} wall segment(s) in ${bands.size} band(s) of ${bandM} m block the walk${sk}` : 'the wall sidecar holds no segment' + sk;
   }
 
   /** The band a walker with its feet at feetY tests (its chest). */

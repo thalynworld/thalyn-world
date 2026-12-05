@@ -1,7 +1,7 @@
 // ★ PHONE COPY G1 bench: node viewer/thalyn-walls.test.mjs → ALL PASS. Pure: thalyn-walls.js only.
 // The sidecar here is written in the exporter's exact v1 shape (GltfWallSidecar: { version:1, frame:"gltf", bandM, verticalNy, sources, segments,
 // bands:[{ k, y0, seg }] }): a 10 × 6 m house on flat ground at y 0, 0.5 m bands, with a 1.0 m door gap in its south wall whose lintel starts at 2.1 m.
-import { makeWallField, pushOut, wallsUrlFor, CHEST_M, RADIUS_M } from './thalyn-walls.js';
+import { makeWallField, pushOut, wallsUrlFor, CHEST_M, RADIUS_M, MAX_SEGMENTS } from './thalyn-walls.js';
 
 let fails = 0, passes = 0;
 const check = (name, ok, detail = '') => { ok ? passes++ : fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`); };
@@ -62,6 +62,16 @@ check('no feetY: free (never guess)', w.block(2, -1, 2, -0.1, undefined) === nul
   const f = makeWallField(); f.set({ version: 1, frame: 'gltf', bandM: 0.5, bands: [{ k: 2, y0: 1, seg: [-20, 3, 20, 3] }] });
   let ok = true; for (let x = -19; x <= 19; x += 2) { const r = f.block(x, 2, x, 2.9, 0); if (!r || !near(r.z, 2.75)) ok = false; }
   check('a long segment blocks in every cell it crosses', ok);
+}
+
+// a hostile shared sidecar: huge coordinates, a segment across the planet, more segments than the cap - refused in bounded time, the rest kept
+{
+  const f = makeWallField(); const seg = [1e12, 0, 1e12 + 1, 0, -50000, -50000, 50000, 50000, 0, 0, 1, 0];
+  const t0 = performance.now(); const said = f.set({ version: 1, frame: 'gltf', bandM: 0.5, bands: [{ k: 2, y0: 1, seg }] }); const t = performance.now() - t0;
+  check('hostile: out-of-range and planet-long skipped, the sane one kept, fast', f.count === 1 && said.includes('2 skipped') && t < 50, `${said} in ${t.toFixed(1)} ms`);
+  const many = new Array((MAX_SEGMENTS + 10) * 4); for (let i = 0; i < MAX_SEGMENTS + 10; i++) { many[4 * i] = i % 100; many[4 * i + 1] = 0; many[4 * i + 2] = i % 100 + 1; many[4 * i + 3] = 0; }
+  const g = makeWallField(); const s2 = g.set({ version: 1, frame: 'gltf', bandM: 0.5, bands: [{ k: 2, y0: 1, seg: many }] });
+  check('hostile: segment count capped', g.count === MAX_SEGMENTS && s2.includes('10 skipped'), s2.slice(0, 90));
 }
 
 // urls: beside the world, both copies; anything else ⇒ null
