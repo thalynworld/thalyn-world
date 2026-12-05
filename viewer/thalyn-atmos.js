@@ -641,6 +641,8 @@ export function makeWalk(camera, dom, groundAt, onState, opts = {}) {
       if (!fly && opts.indoor) { const w = opts.indoor.wall(ox, oz, camera.position.x, camera.position.z, walkY - EYE); if (w) { camera.position.x = w.x; camera.position.z = w.z; } }
       // A5403 · I2 · a CLOSED door leaf (thalyn-doors.js) stops you, outdoors and in — past 50° open it lets you by (the game's BlockBelowDeg).
       if (!fly && opts.doors) { const w = opts.doors.block(ox, oz, camera.position.x, camera.position.z, walkY - EYE); if (w) { camera.position.x = w.x; camera.position.z = w.z; } }
+      // ★ PHONE COPY G1 · the buildings' walls from World_walls.json (the band at the chest; a door is a gap): outdoors and in, a walker on the ground only.
+      if (!fly && opts.walls) { const w = opts.walls.block(ox, oz, camera.position.x, camera.position.z, walkY - EYE); if (w) { camera.position.x = w.x; camera.position.z = w.z; } }
     }
     if (u) { fly = true; walkY += u * speed * dt; }
     if (!fly) {

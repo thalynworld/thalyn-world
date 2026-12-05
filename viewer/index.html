@@ -287,8 +287,9 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
-import * as TA from './thalyn-atmos.js?v=20261112g1';   // ⚠ bump on every atmos change: GitHub Pages caches modules 10 min and phones longer
+import * as TA from './thalyn-atmos.js?v=20261205w1';   // ⚠ bump on every atmos change: GitHub Pages caches modules 10 min and phones longer
 import * as TG from './thalyn-together.js';
+import * as TWL from './thalyn-walls.js?v=20261205w1';   // ★ PHONE COPY G1 · the buildings' walls block the walk (World_walls.json beside the world; bump on change)
 import * as TF from './thalyn-fauna.js?v=20261108k1';   // A14133 · facing + stride-matched clip rate (bump on change)
 import * as TGR from './thalyn-grass.js?v=20261109v4';   // A5386 · the grass field grown from extras.thalyn.grass
 import * as TIV from './thalyn-ivy.js?v=20261009m1';     // A5389 · the ivy's cells + the game's distance LOD (bump on change)
@@ -761,6 +762,7 @@ function clearWorld() {
   ivy.clear();
   interiors.clear(); indoor.reset(); doors.clear(); floats.clear();
   audio.setWorld(null); trunkField.set(null);
+  wallsLoad++; wallField.set(null);   // ★ PHONE COPY G1
 }
 
 // Dispose the old world AND zero the HUD readouts, so a fully-failed load doesn't leave stale counts.
@@ -1009,6 +1011,7 @@ function loadFromURLNow(url, name, shareUrl) {
       interiors.setSource({ url });   // A5392 · Interiors_NNN_web.glb sit beside the file just loaded (full or lite)
       floats.setSource({ url });      // A13570 · the boats file sits there too
       doors.setSource({ url });       // A5403 · I2: the doors file sits there too (same ?v=)
+      loadWalls(url);                 // ★ PHONE COPY G1: World_walls.json sits there too (absent = walk-through, as before)
       ingest(gltf);
       if (card) card.prepareWorld(worldRoot);   // A13681 · the globe's crop planes compile with the world
       compileWorld().then(fresh => {     // A5396 · B3: shader programs built BEFORE the first framed frame
@@ -1042,7 +1045,9 @@ async function loadFiles(fileList) {
   // A13684 · a card saved as a file: World_web.glb + card.txt (the link's #fragment) dropped together.
   const cardTxt = all.find(f => /\.txt$/i.test(f.name));
   if (cardTxt && card) { try { const w = TCARD.parseCardText(await cardTxt.text()); if (w) card.setWords(w); else toast('That .txt is not a card'); } catch (e) {} }
-  const jsonFile = all.find(f => /\.json$/i.test(f.name)); // a dropped .json sidecar → atmosphere
+  const WALLS_JSON = /^World_walls\.json$/i;   // ★ PHONE COPY G1: the walls sidecar is not an atmosphere file
+  const wallsFile = all.find(f => WALLS_JSON.test(f.name));
+  const jsonFile = all.find(f => /\.json$/i.test(f.name) && !WALLS_JSON.test(f.name)); // a dropped .json sidecar → atmosphere
   if (jsonFile) {
     try { const j = JSON.parse(await jsonFile.text()); applyAtmosphere(j.atmosphere || j); }
     catch (e) { console.warn('[atmos] json parse', e); }
@@ -1057,6 +1062,8 @@ async function loadFiles(fileList) {
   resetWorld();
   interiors.setSource({ files: new Map(held.map(f => [f.name, f])) });
   doors.setSource({ files: new Map(held.map(f => [f.name, f])) });
+  if (wallsFile) { try { wallsFrom(JSON.parse(await wallsFile.text()), 'dropped World_walls.json'); } catch (e) { wallsFrom(null, 'dropped World_walls.json unreadable: ' + e.message); } }
+  else console.info('[thalyn] walls: no World_walls.json in the drop - you can walk through the buildings, as before');
   floats.setSource({ files: new Map(held.map(f => [f.name, f])) });   // A13570 · the boats file is named like an interior too   // A5403 · I2: the doors file is named like an interior (the share's slot) — held with them
   $('empty').style.display = 'none';
   // Map sibling files (so a .gltf + its .bin/textures dropped together resolve).
@@ -1102,6 +1109,27 @@ async function loadFiles(fileList) {
 // ── Walk mode ────────────────────────────────────────────────────────────────
 let waterProbe = () => null;   // A171 · rebuilt from extras.thalyn.liquids on every world (the walker swims where the bed lies under water)
 const trunkField = TA.makeTrunkField();   // A308 · the trees you cannot walk through (living.trunks)
+// ★ PHONE COPY G1 (12-05): the buildings' walls, from World_walls.json beside the world (Unity GltfWallSidecar). A door is a gap in them, so you walk in
+// through the door and nowhere else. No file (an older export, a share without it) ⇒ nothing blocks: the walk is as before. One load per world (last wins).
+const wallField = TWL.makeWallField();
+let wallsLoad = 0;
+function wallsFrom(j, from) {
+  const said = wallField.set(j);
+  if (wallField.count) console.info('[thalyn] walls: ' + said + ' (' + from + ')');
+  else console.info('[thalyn] walls: ' + said + ' (' + from + ') - you can walk through the buildings, as before');
+}
+async function loadWalls(worldUrl) {
+  const my = ++wallsLoad; wallField.set(null);
+  const url = TWL.wallsUrlFor(worldUrl);
+  if (!url) { console.info('[thalyn] walls: no World_walls.json to look for beside ' + worldUrl); return; }
+  try {
+    const r = await fetch(url);
+    if (my !== wallsLoad) return;
+    if (!r.ok) { wallsFrom(null, 'HTTP ' + r.status + ' for World_walls.json: an export from before the walls'); return; }
+    const j = await r.json();
+    if (my === wallsLoad) wallsFrom(j, 'World_walls.json beside the world');
+  } catch (e) { if (my === wallsLoad) wallsFrom(null, 'World_walls.json unreadable: ' + (e && e.message || e)); }
+}
 const walk = TA.makeWalk(camera, document.body, groundAt, (on, why) => {
   if (on && (why === 'swim' || why === 'walk')) { if (why === 'swim') toast('Swimming — you float at the surface, half pace'); return; }   // A171 · a swim/walk change, not an enter/exit
   if (card) card.onWalk(on, why);   // A13683 · leaving the walk brings the card's end line
@@ -1112,7 +1140,8 @@ const walk = TA.makeWalk(camera, document.body, groundAt, (on, why) => {
   if (on) toast(coarsePointer ? 'Left thumb walks · right thumb looks · push far to run · tap a door to open it' : 'WASD to walk · Shift to run · E opens a door you face · E/Space up, Q down · F back to ground · Esc or V to leave');
   else if (why === 'refused') toast('Pointer lock refused — try V again in a second');
   else { const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); controls.target.copy(camera.position).addScaledVector(fwd, 30); controls.update(); }
-}, { touch: coarsePointer, waterAt: (x, z) => waterProbe(x, z), blockAt: (x, z) => { const b = trunkField.resolve(x, z), p = b || { x, z }, f = card && card.fence(p.x, p.z); return f || b; }, indoor, doors });   // A5401 · I1 · A5403 · I2 doors
+}, { touch: coarsePointer, waterAt: (x, z) => waterProbe(x, z), blockAt: (x, z) => { const b = trunkField.resolve(x, z), p = b || { x, z }, f = card && card.fence(p.x, p.z); return f || b; }, indoor, doors,
+  walls: { block: (ox, oz, x, z, feetY) => wallField.block(ox, oz, x, z, feetY) } });   // ★ PHONE COPY G1 · the buildings' walls (chest band)   // A5401 · I1 · A5403 · I2 doors
 if (coarsePointer) $('b-walk').textContent = 'Walk';
 // ★ A5403 · I2: a click or a tap on a door leaf toggles it (phones have no E). A drag (orbit, look) is never a click: < 6 px and < 400 ms.
 {
