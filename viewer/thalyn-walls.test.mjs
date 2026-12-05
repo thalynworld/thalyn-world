@@ -1,7 +1,7 @@
 // ★ PHONE COPY G1 bench: node viewer/thalyn-walls.test.mjs → ALL PASS. Pure: thalyn-walls.js only.
 // The sidecar here is written in the exporter's exact v1 shape (GltfWallSidecar: { version:1, frame:"gltf", bandM, verticalNy, sources, segments,
 // bands:[{ k, y0, seg }] }): a 10 × 6 m house on flat ground at y 0, 0.5 m bands, with a 1.0 m door gap in its south wall whose lintel starts at 2.1 m.
-import { makeWallField, pushOut, wallsUrlFor, CHEST_M, RADIUS_M, MAX_SEGMENTS } from './thalyn-walls.js';
+import { makeWallField, pushOut, wallsUrlFor, CHEST_M, RADIUS_M, MAX_SEGMENTS, MAX_CELL_ENTRIES } from './thalyn-walls.js';
 
 let fails = 0, passes = 0;
 const check = (name, ok, detail = '') => { ok ? passes++ : fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`); };
@@ -72,6 +72,13 @@ check('no feetY: free (never guess)', w.block(2, -1, 2, -0.1, undefined) === nul
   const many = new Array((MAX_SEGMENTS + 10) * 4); for (let i = 0; i < MAX_SEGMENTS + 10; i++) { many[4 * i] = i % 100; many[4 * i + 1] = 0; many[4 * i + 2] = i % 100 + 1; many[4 * i + 3] = 0; }
   const g = makeWallField(); const s2 = g.set({ version: 1, frame: 'gltf', bandM: 0.5, bands: [{ k: 2, y0: 1, seg: many }] });
   check('hostile: segment count capped', g.count === MAX_SEGMENTS && s2.includes('10 skipped'), s2.slice(0, 90));
+}
+
+// the WHOLE index is bounded: many long-but-legal segments (each ~4000 cells) stop at the entry budget, in bounded time
+{
+  const n = 2000, seg = []; for (let i = 0; i < n; i++) seg.push(-250, i, 250, i + 250);   // ~63 × 32 cells each
+  const f = makeWallField(); const t0 = performance.now(); const said = f.set({ version: 1, frame: 'gltf', bandM: 0.5, bands: [{ k: 2, y0: 1, seg }] }); const t = performance.now() - t0;
+  check('hostile: total cell entries capped', f.count > 0 && f.count < n && said.includes('skipped') && t < 2000, `${said.slice(0, 70)} in ${t.toFixed(0)} ms (cap ${MAX_CELL_ENTRIES})`);
 }
 
 // urls: beside the world, both copies; anything else ⇒ null
