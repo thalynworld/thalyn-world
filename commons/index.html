@@ -95,7 +95,15 @@
     input[type=range] { width: 70px; }
   }
 </style>
-</head>
+<style>
+ @font-face{font-family:Crimson;src:url(../assets/CrimsonText-Regular.ttf)}
+ @font-face{font-family:Cinzel;src:url(../assets/Cinzel-VariableFont_wght.ttf)}
+ :root{--gold:#E0B84C;--ink:#060D0B;--panel:#0F1815;--ash:#A6B6A9;--line:#419363}
+ body .panel{background:#0f1815;color:#D8CDB4;border-color:#293630}
+ .panel h1,.panel h2,#drop .big{font-family:Cinzel,Georgia,serif;color:#E0B84C}
+ .panel p{font-family:Crimson,Georgia,serif;font-size:18px}
+ button:focus-visible{outline:2px solid #419363}
+ </style></head>
 <body>
 <canvas id="c"></canvas>
 <div id="cross" aria-hidden="true"></div>
@@ -138,7 +146,7 @@
   <div>Open this page with <code>?realm=https://…/realm.json</code> or a packed <code>?r=…</code> link,<br/>or use <b>Add a world</b> to start one.</div>
 </div>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-<a id="cta" href="https://store.steampowered.com/app/4581800/Thalyn/" target="_blank" rel="noopener">Built in Thalyn — make yours ↗</a>
+<a id="cta" href="https://store.steampowered.com/app/4581800/Thalyn/?utm_source=thalyn_world&amp;utm_medium=website&amp;utm_campaign=demo_preview&amp;utm_content=commons" target="_blank" rel="noopener">Discover Thalyn ↗</a>
 <button id="b-fs" type="button" aria-label="Enter fullscreen" title="Fullscreen">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
 </button>

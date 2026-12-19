@@ -137,7 +137,15 @@
   body.walking #b-walk-m { opacity: 0.85; }
   @media (max-width: 600px) { #hud { width: min(252px, calc(100vw - 28px)); } body:not(.clean) #b-hud { left: 14px; top: auto; bottom: 14px; } }
 </style>
-</head>
+<style>
+ @font-face{font-family:Crimson;src:url(../assets/CrimsonText-Regular.ttf)}
+ @font-face{font-family:Cinzel;src:url(../assets/Cinzel-VariableFont_wght.ttf)}
+ :root{--gold:#E0B84C;--ink:#060D0B;--panel:#0F1815;--ash:#A6B6A9;--line:#419363}
+ body .panel{background:#0f1815;color:#D8CDB4;border-color:#293630}
+ .panel h1,.panel h2,#drop .big{font-family:Cinzel,Georgia,serif;color:#E0B84C}
+ .panel p{font-family:Crimson,Georgia,serif;font-size:18px}
+ button:focus-visible{outline:2px solid #419363}
+ </style></head>
 <body>
 <canvas id="c"></canvas>
 <div id="loadbar" aria-hidden="true"><i></i></div>
@@ -254,12 +262,12 @@
 </div>
 
 <div id="empty">
-  <div class="big">Drop a Thalyn world (.glb) here</div>
+  <div class="big">Drop a compatible .glb file here</div>
   <div>or click “Open .glb…” &nbsp;·&nbsp; drop a whole export folder’s files at once</div>
 </div>
 <div id="drop">Release to load</div>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-<a id="cta" href="https://store.steampowered.com/app/4581800/Thalyn/" target="_blank" rel="noopener">Built in Thalyn — make yours ↗</a>
+<a id="cta" href="https://store.steampowered.com/app/4581800/Thalyn/?utm_source=thalyn_world&amp;utm_medium=website&amp;utm_campaign=demo_preview&amp;utm_content=viewer" target="_blank" rel="noopener">Discover Thalyn ↗</a>
 <button id="b-hud" class="fab" type="button" aria-label="Hide or show the panels" title="Hide / show panels (H)">&#x2715;</button>
 <button id="b-walk-m" class="fab" type="button" aria-label="Walk">Walk</button>
 <button id="b-fs" type="button" aria-label="Enter fullscreen" title="Fullscreen">
